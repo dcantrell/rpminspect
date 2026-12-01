@@ -15,7 +15,6 @@ gcovr
 gettext-tools
 git
 glibc-devel-32bit
-html-dtd
 kernel-default-devel
 kernel-devel
 ksh
