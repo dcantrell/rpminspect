@@ -21,7 +21,7 @@ Contributors
 
 - Davide Cavalca <dcavalca@fb.com>
 
-- David Shea <dshea@redhat.com>
+- David Shea <david@reallylongword.org>
 
 - Denys Vlasenko <dvlasenk@redhat.com>
 
@@ -50,6 +50,10 @@ Contributors
 - Michal Srb <michal@redhat.com>
 
 - Miro Hrončok <miro@hroncok.cz>
+
+- Miroslav Vadkerti <mvadkert@redhat.com>
+
+- Panu Matilainen <pmatilai@redhat.com>
 
 - Petr Písař <ppisar@redhat.com>
 
