@@ -220,3 +220,13 @@ char *checksum(rpmfile_entry_t *file)
     file->checksum = compute_checksum(file->fullpath, &file->st_mode, DEFAULT_MESSAGE_DIGEST);
     return file->checksum;
 }
+
+/*
+ * Local Variables:
+ * mode: c
+ * c-file-style: "ellemtel"
+ * c-basic-offset: 4
+ * indent-tabs-mode: nil
+ * End:
+ */
+/* vim: set ts=4 sw=4 sts=4 et cindent: */

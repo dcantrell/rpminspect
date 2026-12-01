@@ -45,3 +45,13 @@ ssize_t full_write(int fd, const void *buf, size_t len)
 
     return total;
 }
+
+/*
+ * Local Variables:
+ * mode: c
+ * c-file-style: "ellemtel"
+ * c-basic-offset: 4
+ * indent-tabs-mode: nil
+ * End:
+ */
+/* vim: set ts=4 sw=4 sts=4 et cindent: */

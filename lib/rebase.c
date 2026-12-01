@@ -88,3 +88,13 @@ bool is_rebase(struct rpminspect *ri)
         err(RI_PROGRAM_ERROR, "*** is_rebase");
     }
 }
+
+/*
+ * Local Variables:
+ * mode: c
+ * c-file-style: "ellemtel"
+ * c-basic-offset: 4
+ * indent-tabs-mode: nil
+ * End:
+ */
+/* vim: set ts=4 sw=4 sts=4 et cindent: */

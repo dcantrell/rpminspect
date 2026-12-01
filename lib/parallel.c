@@ -265,3 +265,13 @@ void insert_new_pid_and_fd(parallel_t *col, pid_t pid, int fd)
 
     errx(EXIT_FAILURE, "BUG: no free slots");
 }
+
+/*
+ * Local Variables:
+ * mode: c
+ * c-file-style: "ellemtel"
+ * c-basic-offset: 4
+ * indent-tabs-mode: nil
+ * End:
+ */
+/* vim: set ts=4 sw=4 sts=4 et cindent: */

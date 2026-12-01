@@ -220,3 +220,13 @@ parser_plugin dson_parser = {
     .strdict_foreach = dson_strdict_foreach,
     .keymap = dson_keymap,
 };
+
+/*
+ * Local Variables:
+ * mode: c
+ * c-file-style: "ellemtel"
+ * c-basic-offset: 4
+ * indent-tabs-mode: nil
+ * End:
+ */
+/* vim: set ts=4 sw=4 sts=4 et cindent: */

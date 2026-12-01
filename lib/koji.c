@@ -1392,3 +1392,13 @@ const char *buildtype_desc(const koji_build_type_t type)
             return NULL;
     }
 }
+
+/*
+ * Local Variables:
+ * mode: c
+ * c-file-style: "ellemtel"
+ * c-basic-offset: 4
+ * indent-tabs-mode: nil
+ * End:
+ */
+/* vim: set ts=4 sw=4 sts=4 et cindent: */

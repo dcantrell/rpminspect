@@ -133,3 +133,13 @@ bool is_text_file(struct rpminspect *ri, rpmfile_entry_t *file)
 
     return ret;
 }
+
+/*
+ * Local Variables:
+ * mode: c
+ * c-file-style: "ellemtel"
+ * c-basic-offset: 4
+ * indent-tabs-mode: nil
+ * End:
+ */
+/* vim: set ts=4 sw=4 sts=4 et cindent: */

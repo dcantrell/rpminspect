@@ -103,3 +103,13 @@ typedef enum _secrule_type_t {
 #ifdef __cplusplus
 }
 #endif
+
+/*
+ * Local Variables:
+ * mode: c
+ * c-file-style: "python"
+ * c-basic-offset: 4
+ * indent-tabs-mode: nil
+ * End:
+ */
+/* vim: set ts=4 sw=4 sts=4 et cindent: */

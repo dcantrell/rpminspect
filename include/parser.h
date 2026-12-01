@@ -105,3 +105,13 @@ static inline bool parse_agnostic(const char *filename, parser_plugin **plugin_o
 #ifdef __cplusplus
 }
 #endif
+
+/*
+ * Local Variables:
+ * mode: c
+ * c-file-style: "python"
+ * c-basic-offset: 4
+ * indent-tabs-mode: nil
+ * End:
+ */
+/* vim: set ts=4 sw=4 sts=4 et cindent: */

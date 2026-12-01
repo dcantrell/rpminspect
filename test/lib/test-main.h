@@ -77,3 +77,13 @@ CU_BOOL RI_assert_impl(CU_BOOL, unsigned int, const char *, const char *, ...)
 #ifdef __cplusplus
 }
 #endif
+
+/*
+ * Local Variables:
+ * mode: c
+ * c-file-style: "python"
+ * c-basic-offset: 4
+ * indent-tabs-mode: nil
+ * End:
+ */
+/* vim: set ts=4 sw=4 sts=4 et cindent: */

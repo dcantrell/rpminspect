@@ -319,3 +319,13 @@ caps_filelist_entry_t *get_caps_entry(struct rpminspect *ri, const char *pkg, co
     return flentry;
 }
 #endif
+
+/*
+ * Local Variables:
+ * mode: c
+ * c-file-style: "ellemtel"
+ * c-basic-offset: 4
+ * indent-tabs-mode: nil
+ * End:
+ */
+/* vim: set ts=4 sw=4 sts=4 et cindent: */
