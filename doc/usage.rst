@@ -431,10 +431,14 @@ program.
     and dependencies on subpackages of the same build are always
     reported at the INFO level.  Dependencies with a version that
     follows the package version are also always reported at the
-    INFO level.  Other expected changes in non-rebased packages are
-    reported at the INFO level.  Subpackages that depend on a shared
-    library from another subpackage must be held at the same
-    version-release.  An explicit Requires on the exact
+    INFO level.  A dependency where the only change is the version
+    and release of the package is also reported at the INFO level.
+    This covers the dependency name, such as debuginfo Provides, and
+    versions with an explicit epoch.  Other expected changes in
+    non-rebased packages are reported at the INFO level.
+    Subpackages that depend on a shared library from another
+    subpackage must be held at the same version-release.  An
+    explicit Requires on the exact
     version-release of a subpackage holds both subpackages together.
     The Requires may be in the subpackage using the library, in the
     subpackage providing the library, or in other subpackages that

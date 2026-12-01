@@ -25,6 +25,10 @@ if os.path.isfile(elfdeps) and os.access(elfdeps, os.X_OK):
 before_obsoletes = "important-package >= 2.0.2-47"
 after_obsoletes = "important-package >= 4.7.0-1"
 unexpanded_obsoletes = "important-package >= 4.7.1-1%{_macro}"
+epoch_obsoletes = "oldpackage < 1:%{version}-%{release}"
+new_epoch_obsoletes = "oldpackage < 2:%{version}-%{release}"
+before_external_obsoletes = "oldpackage < 1:2.0-%{release}"
+after_external_obsoletes = "oldpackage < 1:3.0-%{release}"
 
 # library source code for use in these package builds
 library_source = """#include <stdio.h>
@@ -1322,3 +1326,84 @@ class MultipleProvidersCompareKoji(TestCompareKoji):
 
         self.inspection = "rpmdeps"
         self.result = "OK"
+
+
+# Obsoletes with an explicit epoch where only the release changes (INFO)
+
+
+class ChangingEpochObsoletesReleaseCompareRPMs(TestCompareRPMs):
+    def setUp(self):
+        super().setUp()
+
+        self.before_rpm.add_obsoletes(epoch_obsoletes)
+        self.after_rpm.add_obsoletes(epoch_obsoletes)
+
+        self.inspection = "rpmdeps"
+        self.result = "INFO"
+        self.waiver_auth = "Not Waivable"
+
+
+class ChangingEpochObsoletesReleaseCompareKoji(TestCompareKoji):
+    def setUp(self):
+        super().setUp()
+
+        self.before_rpm.add_obsoletes(epoch_obsoletes)
+        self.after_rpm.add_obsoletes(epoch_obsoletes)
+
+        self.inspection = "rpmdeps"
+        self.result = "INFO"
+        self.waiver_auth = "Not Waivable"
+
+
+# Obsoletes where the explicit epoch changes in a maint comparison (VERIFY)
+
+
+class ChangingObsoletesEpochCompareRPMs(TestCompareRPMs):
+    def setUp(self):
+        super().setUp()
+
+        self.before_rpm.add_obsoletes(epoch_obsoletes)
+        self.after_rpm.add_obsoletes(new_epoch_obsoletes)
+
+        self.inspection = "rpmdeps"
+        self.result = "VERIFY"
+        self.waiver_auth = "Anyone"
+
+
+class ChangingObsoletesEpochCompareKoji(TestCompareKoji):
+    def setUp(self):
+        super().setUp()
+
+        self.before_rpm.add_obsoletes(epoch_obsoletes)
+        self.after_rpm.add_obsoletes(new_epoch_obsoletes)
+
+        self.inspection = "rpmdeps"
+        self.result = "VERIFY"
+        self.waiver_auth = "Anyone"
+
+
+# Obsoletes where an external version changes in a maint comparison (VERIFY)
+
+
+class ChangingExternalObsoletesVersionCompareRPMs(TestCompareRPMs):
+    def setUp(self):
+        super().setUp()
+
+        self.before_rpm.add_obsoletes(before_external_obsoletes)
+        self.after_rpm.add_obsoletes(after_external_obsoletes)
+
+        self.inspection = "rpmdeps"
+        self.result = "VERIFY"
+        self.waiver_auth = "Anyone"
+
+
+class ChangingExternalObsoletesVersionCompareKoji(TestCompareKoji):
+    def setUp(self):
+        super().setUp()
+
+        self.before_rpm.add_obsoletes(before_external_obsoletes)
+        self.after_rpm.add_obsoletes(after_external_obsoletes)
+
+        self.inspection = "rpmdeps"
+        self.result = "VERIFY"
+        self.waiver_auth = "Anyone"

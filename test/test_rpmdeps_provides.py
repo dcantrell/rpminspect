@@ -25,6 +25,7 @@ if os.path.isfile(elfdeps) and os.access(elfdeps, os.X_OK):
 before_provides = "important-package = 2.0.2-47"
 after_provides = "important-package = 4.7.0-1"
 unexpanded_provides = "important-package = 4.7.1-1%{_macro}"
+debuginfo_provides = "libvaporware.so-%{version}-%{release}.%{_arch}.debug()(64bit)"
 
 # library source code for use in these package builds
 library_source = """#include <stdio.h>
@@ -1322,3 +1323,30 @@ class MultipleProvidersCompareKoji(TestCompareKoji):
 
         self.inspection = "rpmdeps"
         self.result = "OK"
+
+
+# Debuginfo Provides where only the release changes (INFO)
+
+
+class ChangingDebuginfoProvidesCompareRPMs(TestCompareRPMs):
+    def setUp(self):
+        super().setUp()
+
+        self.before_rpm.add_provides(debuginfo_provides)
+        self.after_rpm.add_provides(debuginfo_provides)
+
+        self.inspection = "rpmdeps"
+        self.result = "INFO"
+        self.waiver_auth = "Not Waivable"
+
+
+class ChangingDebuginfoProvidesCompareKoji(TestCompareKoji):
+    def setUp(self):
+        super().setUp()
+
+        self.before_rpm.add_provides(debuginfo_provides)
+        self.after_rpm.add_provides(debuginfo_provides)
+
+        self.inspection = "rpmdeps"
+        self.result = "INFO"
+        self.waiver_auth = "Not Waivable"

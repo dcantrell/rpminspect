@@ -1165,7 +1165,7 @@ bool inspect_rpmdeps(struct rpminspect *ri)
         }
 
         /* Peer up the before and after deps */
-        find_deprule_peers(peer->before_deprules, peer->after_deprules);
+        find_deprule_peers(peer->before_deprules, peer->before_hdr, peer->after_deprules, peer->after_hdr);
 
         /* Name and arch of this peer (try after build first) */
         name = NULL;
@@ -1218,6 +1218,12 @@ bool inspect_rpmdeps(struct rpminspect *ri)
                     /* reporting level */
                     expected = expected_deprule_change(rebase, deprule, peer->after_hdr, ri->peers);
                     params.severity = deprule_severity(ri, rebase, expected, deprule, peer->after_hdr);
+
+                    /* changes that only follow our version-release are expected */
+                    if (deprules_match_masked(deprule->peer_deprule, peer->before_hdr, deprule, peer->after_hdr)) {
+                        expected = true;
+                        params.severity = RESULT_INFO;
+                    }
 
                     /* use shorter variable names in the if expressions */
                     drs = strdeprule(deprule);

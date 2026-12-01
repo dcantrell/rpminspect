@@ -14,6 +14,10 @@ machine = platform.machine().replace("amd64", "x86_64")
 with open(os.environ["RPMINSPECT"], mode="rb") as f:
     ri_bytes = f.read()
 
+# dependencies that only follow the version-release of the package
+own_vr_obsoletes = "oldpackage < 1:%{version}-%{release}"
+own_vr_provides = "libvaporware.so-%{version}-%{release}.%{_arch}.debug()(64bit)"
+
 
 # Test rebase reporting level set to VERIFY for external package dependencies
 class RebaseReportingLevelVerifyExternalSRPM(TestCompareSRPM):
@@ -447,3 +451,66 @@ class MaintReportingLevelDefaultMessageRPMs(TestCompareRPMs):
             "'Requires: external-somepkg = 2.0-1' in subpackage "
             f"vaporware on {machine}"
         )
+
+
+# Version-release only changes stay INFO in a rebase at the VERIFY level
+
+
+class OwnVersionObsoletesWithVerifyLevelRPMs(TestCompareRPMs):
+    def setUp(self):
+        super().setUp(rebase=True)
+
+        self.before_rpm.add_obsoletes(own_vr_obsoletes)
+        self.after_rpm.add_obsoletes(own_vr_obsoletes)
+
+        self.inspection = "rpmdeps"
+        self.result = "INFO"
+        self.waiver_auth = "Not Waivable"
+
+        # Set rebase_reporting_level to VERIFY
+        self.extra_cfg = {"rpmdeps": {"rebase_reporting_level": "VERIFY"}}
+
+
+class OwnVersionObsoletesWithVerifyLevelKoji(TestCompareKoji):
+    def setUp(self):
+        super().setUp(rebase=True)
+
+        self.before_rpm.add_obsoletes(own_vr_obsoletes)
+        self.after_rpm.add_obsoletes(own_vr_obsoletes)
+
+        self.inspection = "rpmdeps"
+        self.result = "INFO"
+        self.waiver_auth = "Not Waivable"
+
+        # Set rebase_reporting_level to VERIFY
+        self.extra_cfg = {"rpmdeps": {"rebase_reporting_level": "VERIFY"}}
+
+
+class OwnVersionDebuginfoProvidesWithVerifyLevelRPMs(TestCompareRPMs):
+    def setUp(self):
+        super().setUp(rebase=True)
+
+        self.before_rpm.add_provides(own_vr_provides)
+        self.after_rpm.add_provides(own_vr_provides)
+
+        self.inspection = "rpmdeps"
+        self.result = "INFO"
+        self.waiver_auth = "Not Waivable"
+
+        # Set rebase_reporting_level to VERIFY
+        self.extra_cfg = {"rpmdeps": {"rebase_reporting_level": "VERIFY"}}
+
+
+class OwnVersionDebuginfoProvidesWithVerifyLevelKoji(TestCompareKoji):
+    def setUp(self):
+        super().setUp(rebase=True)
+
+        self.before_rpm.add_provides(own_vr_provides)
+        self.after_rpm.add_provides(own_vr_provides)
+
+        self.inspection = "rpmdeps"
+        self.result = "INFO"
+        self.waiver_auth = "Not Waivable"
+
+        # Set rebase_reporting_level to VERIFY
+        self.extra_cfg = {"rpmdeps": {"rebase_reporting_level": "VERIFY"}}

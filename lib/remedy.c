@@ -244,7 +244,7 @@ const char *get_remedy(const unsigned int id)
                 } else if (id == REMEDY_REMOVEDFILES) {
                     r = _("Unexpected file removals were found.  Verify these changes are correct.  If they are not, adjust the build to prevent the file removals between builds.");
                 } else if (id == REMEDY_RPMDEPS_CHANGED) {
-                    r = _("A dependency listed in the before build changed to the indicated dependency in the after build.  If this is a VERIFY result, it means rpminspect noticed the change in what it considers a maintenance update in a package.  An INFO result means it noticed this change, but deems it ok because it is comparing a rebased build.");
+                    r = _("A dependency listed in the before build changed to the indicated dependency in the after build.  If this is a VERIFY result, it means rpminspect noticed the change in what it considers a maintenance update in a package.  An INFO result means it noticed this change, but does not warrant investigation.");
                 } else if (id == REMEDY_RPMDEPS_EPOCH) {
                     r = _("The package has an Epoch value greater than zero, but the explicit subpackage dependencies are not consistently using it.  For the dependency reported, the '= %{version}-%{release}' needs to change to '= %{epoch}:%{version}-%{release}' to capture the package Epoch in the dependency.");
                 } else if (id == REMEDY_RPMDEPS_EXPLICIT) {
@@ -252,9 +252,9 @@ const char *get_remedy(const unsigned int id)
                 } else if (id == REMEDY_RPMDEPS_EXPLICIT_EPOCH) {
                     r = _("Add the indicated explicit Requires to the spec file for the named subpackage.  Subpackages depending on shared libraries in another subpackage must carry an explicit 'Requires: SUBPACKAGE_NAME = %{epoch}:%{version}-%{release}' in the spec file.");
                 } else if (id == REMEDY_RPMDEPS_GAINED) {
-                    r = _("A new dependency is seen in the after build that was not present in the before build.  If this is a VERIFY result, it means rpminspect noticed the change in what it considers a maintenance update in a package.  An INFO result means it noticed this change, but deems it ok because it is comparing a rebased build.");
+                    r = _("A new dependency is seen in the after build that was not present in the before build.  If this is a VERIFY result, it means rpminspect noticed the change in what it considers a maintenance update in a package.  An INFO result means it noticed this change, but does not warrant investigation.");
                 } else if (id == REMEDY_RPMDEPS_LOST) {
-                    r = _("A dependency seen in the before build is not seen in the after build meaning it was removed or lost.  If this is a VERIFY result, it means rpminspect noticed the change in what it considers a maintenance update in a package.  An INFO result means it noticed this change, but deems it ok because it is comparing a rebased build.");
+                    r = _("A dependency seen in the before build is not seen in the after build meaning it was removed or lost.  If this is a VERIFY result, it means rpminspect noticed the change in what it considers a maintenance update in a package.  An INFO result means it noticed this change, but does not warrant investigation.");
                 } else if (id == REMEDY_RPMDEPS_MACROS) {
                     r = _("Unexpanded RPM spec file macros were found in the noted dependency rule.  Check the spec file for this dependency and ensure you have not misspelled a macro or used a macro name that does not exist.");
                 } else if (id == REMEDY_RPMDEPS_MULTIPLE) {

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: LGPL-3.0-or-later
  */
 
+#include <ctype.h>
 #include <assert.h>
 #include <err.h>
 #include <rpm/header.h>
@@ -264,6 +265,164 @@ static bool process_pair(deprule_entry_t *left, deprule_entry_t *right, const bo
     return match;
 }
 
+/* Return true if the character can be part of a version or release */
+static bool is_evr_char(const char c)
+{
+    return isalnum((unsigned char) c) || c == '_' || c == '~' || c == '^';
+}
+
+/*
+ * Replace the version-release of the package in the string with a
+ * placeholder.  The epoch is included in the placeholder only when it
+ * is the epoch of the package.  Any other epoch is left as written.
+ * The caller must free the returned string.
+ */
+static char *mask_evr(const char *s, Header h)
+{
+    const char *version = NULL;
+    const char *release = NULL;
+    const char *start = s;
+    const char *walk = s;
+    const char *match = NULL;
+    const char *end = NULL;
+    const char *prefix = NULL;
+    const char *placeholder = NULL;
+    const char *pos = NULL;
+    char *vr = NULL;
+    char *epoch = NULL;
+    char *r = NULL;
+    char *tmp = NULL;
+    size_t vrlen = 0;
+    size_t epochlen = 0;
+
+    assert(h != NULL);
+
+    if (s == NULL) {
+        return NULL;
+    }
+
+    version = headerGetString(h, RPMTAG_VERSION);
+    release = headerGetString(h, RPMTAG_RELEASE);
+
+    if (version == NULL || release == NULL) {
+        r = strdup(s);
+        assert(r != NULL);
+        return r;
+    }
+
+    xasprintf(&vr, "%s-%s", version, release);
+    assert(vr != NULL);
+    vrlen = strlen(vr);
+
+    xasprintf(&epoch, "%ju:", headerGetNumber(h, RPMTAG_EPOCH));
+    assert(epoch != NULL);
+    epochlen = strlen(epoch);
+
+    r = strdup("");
+    assert(r != NULL);
+
+    while ((match = strstr(walk, vr)) != NULL) {
+        end = match + vrlen;
+
+        /* only whole version-release strings count */
+        if ((match > s && (is_evr_char(match[-1]) || match[-1] == '.')) || is_evr_char(*end)) {
+            walk = match + 1;
+            continue;
+        }
+
+        prefix = match;
+        placeholder = "%{vr}";
+        pos = match - epochlen;
+
+        if (((size_t) (match - start)) >= epochlen && !strncmp(pos, epoch, epochlen) && (pos == s || !isdigit((unsigned char) *(pos - 1)))) {
+            prefix = pos;
+            placeholder = "%{evr}";
+        }
+
+        xasprintf(&tmp, "%s%.*s%s", r, (int) (prefix - start), start, placeholder);
+        assert(tmp != NULL);
+        free(r);
+        r = tmp;
+
+        start = walk = end;
+    }
+
+    r = strappend(r, start, NULL);
+    assert(r != NULL);
+
+    free(vr);
+    free(epoch);
+
+    return r;
+}
+
+/* Compare two strings after masking the version-release of each package */
+static bool masked_strings_match(const char *before, Header before_hdr, const char *after, Header after_hdr)
+{
+    bool match = false;
+    char *b = NULL;
+    char *a = NULL;
+
+    if (before == NULL || after == NULL) {
+        return (before == NULL && after == NULL);
+    }
+
+    b = mask_evr(before, before_hdr);
+    a = mask_evr(after, after_hdr);
+    match = !strcmp(b, a);
+
+    free(b);
+    free(a);
+
+    return match;
+}
+
+/*
+ * Return true if the before and after deprules are the same once the
+ * version-release of each package is masked.  This covers the name
+ * (e.g., debuginfo Provides) and the version.
+ */
+bool deprules_match_masked(const deprule_entry_t *before, Header before_hdr, const deprule_entry_t *after, Header after_hdr)
+{
+    if (before == NULL || before_hdr == NULL || after == NULL || after_hdr == NULL) {
+        return false;
+    }
+
+    if (before->type != after->type || before->op != after->op) {
+        return false;
+    }
+
+    return masked_strings_match(before->requirement, before_hdr, after->requirement, after_hdr)
+           && masked_strings_match(before->version, before_hdr, after->version, after_hdr);
+}
+
+/* Pair up deprules that differ only by the package version-release */
+static void find_masked_deprule_peers(deprule_list_t *before, Header before_hdr, deprule_list_t *after, Header after_hdr)
+{
+    deprule_entry_t *before_entry = NULL;
+    deprule_entry_t *after_entry = NULL;
+
+    TAILQ_FOREACH(after_entry, after, items) {
+        if (after_entry->peer_deprule) {
+            continue;
+        }
+
+        TAILQ_FOREACH(before_entry, before, items) {
+            if (before_entry->peer_deprule) {
+                continue;
+            }
+
+            if (deprules_match_masked(before_entry, before_hdr, after_entry, after_hdr)) {
+                before_entry->peer_deprule = after_entry;
+                after_entry->peer_deprule = before_entry;
+                break;
+            }
+        }
+    }
+
+    return;
+}
+
 /**
  * @brief Find matching deprules between the before and after lists.
  *
@@ -274,10 +433,15 @@ static bool process_pair(deprule_entry_t *left, deprule_entry_t *right, const bo
  * before build deprule.  If a deprule_entry_t peer_deprule is NULL, it
  * means it has no peer that could be found.
  *
+ * Exact matches are paired first, then matches that differ only by
+ * the package version-release, then matches on the name alone.
+ *
  * @param before Before build package's deprule_list_t list.
+ * @param before_hdr Before build package's RPM header.
  * @param after After build package's deprule_list_t list.
+ * @param after_hdr After build package's RPM header.
  */
-void find_deprule_peers(deprule_list_t *before, deprule_list_t *after)
+void find_deprule_peers(deprule_list_t *before, Header before_hdr, deprule_list_t *after, Header after_hdr)
 {
     int i = 0;
     bool strict = true;
@@ -289,7 +453,7 @@ void find_deprule_peers(deprule_list_t *before, deprule_list_t *after)
         return;
     }
 
-    /* Just do two passes across deprules to find peers */
+    /* Do two passes across deprules to find peers */
     for (i = 0; i < 2; i++) {
         /* match from after to before */
         TAILQ_FOREACH(after_entry, after, items) {
@@ -329,6 +493,7 @@ void find_deprule_peers(deprule_list_t *before, deprule_list_t *after)
 
         /* relax peer matching for subsequent runs */
         if (strict) {
+            find_masked_deprule_peers(before, before_hdr, after, after_hdr);
             strict = false;
         }
     }

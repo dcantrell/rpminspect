@@ -440,11 +440,12 @@ severity_t get_secrule_severity(const char *s);
 
 /* deprules.c */
 deprule_list_t *gather_deprules(Header hdr, deprule_ignore_map_t *ignores);
-void find_deprule_peers(deprule_list_t *before, deprule_list_t *after);
+void find_deprule_peers(deprule_list_t *before, Header before_hdr, deprule_list_t *after, Header after_hdr);
 const char *get_deprule_desc(const dep_type_t type);
 dep_op_t get_dep_operator(const rpmsenseFlags f);
 const char *get_deprule_operator_desc(const dep_op_t op);
 bool deprules_match(const deprule_entry_t *a, const deprule_entry_t *b);
+bool deprules_match_masked(const deprule_entry_t *before, Header before_hdr, const deprule_entry_t *after, Header after_hdr);
 char *strdeprule(const deprule_entry_t *deprule);
 
 /* delta.c */
