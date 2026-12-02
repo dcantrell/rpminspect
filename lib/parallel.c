@@ -2,6 +2,7 @@
  * Copyright The rpminspect Project Authors
  * SPDX-License-Identifier: LGPL-3.0-or-later
  */
+
 #include <unistd.h>
 #include <stdlib.h>
 #include <inttypes.h>
@@ -19,16 +20,14 @@ unsigned default_parallel_processes = 0;
 
 static unsigned available_cpus(void)
 {
-#if 0
-    /* This reads /sys/devices/system/cpu/online, which isn't affected by CPU mask */
-    return sysconf(_SC_NPROCESSORS_ONLN);
-#else
-    /* We want "taskset 0x7 rpminspect ..." to correctly assume that only 3 CPUs are available */
-    int r;
+    int r = 0;
+    unsigned i = 0;
+    uint32_t m = 0;
     uint32_t mask[4096 / 4];
 
+    /* We want "taskset 0x7 rpminspect ..." to correctly assume that only 3 CPUs are available */
     memset(mask, 0, sizeof(mask));
-    r = sched_getaffinity(0, sizeof(mask), (void*)mask);
+    r = sched_getaffinity(0, sizeof(mask), (void *) mask);
 
     if (r != 0) {
         errx(EXIT_FAILURE, "I am not prepared for machines with 4500+ CPUs");
@@ -37,10 +36,12 @@ static unsigned available_cpus(void)
 
     r = 0;
 
-    for (unsigned i = 0; i < sizeof(mask)/sizeof(mask[0]); i++) {
-        uint32_t m = mask[i];
+    for (i = 0; i < sizeof(mask) / sizeof(mask[0]); i++) {
+        m = mask[i];
 
-        if (m == 0) continue;
+        if (m == 0) {
+            continue;
+        }
 
         if (~m == 0) { /* fully all-ones word (typical) */
             r += sizeof(mask[0]) * 8;
@@ -54,10 +55,10 @@ static unsigned available_cpus(void)
     }
 
     return r;
-#endif
 }
 
-/* If MAX > 0: prepare for up to MAX processes.
+/*
+ * If MAX > 0: prepare for up to MAX processes.
  *
  * If MAX is 0, default_parallel_processes is used
  * (which, in turn, is set to sysconf(_SC_NPROCESSORS_ONLN)).
@@ -70,13 +71,12 @@ static unsigned available_cpus(void)
  */
 parallel_t *new_parallel(int max)
 {
-    parallel_t *col;
-    unsigned max_pids;
-    unsigned i;
+    parallel_t *col = NULL;
+    unsigned max_pids = 1;
+    unsigned i = 0;
 
-    max_pids = 1;
-
-    if (max < 0 && max > -20 /* new_parallel(-999999) is clearly a bug */) {
+    /* new_parallel(-999999) is clearly a bug */
+    if (max < 0 && max > -20) {
         max_pids = -max;
     }
 
@@ -86,11 +86,12 @@ parallel_t *new_parallel(int max)
         if (max <= 0) {
             max = available_cpus();
 
-            if ((int)max <= 0) { /* paranoia */
+            /* paranoia checks */
+            if ((int) max <= 0) {
                 max = 1;
             }
 
-            if (max > 1024) { /* paranoia */
+            if (max > 1024) {
                 max = 1024;
             }
 
@@ -102,9 +103,11 @@ parallel_t *new_parallel(int max)
     col = xcalloc(1, sizeof(*col));
     col->running = 0;
     col->max_pids = max_pids;
-    col->max_len = 64 * 1024 * 1024; /* 64 Mb output sanity limit */
     col->pfd = xcalloc(1, sizeof(*col->pfd) * max_pids);
     col->slot = xcalloc(1, sizeof(*col->slot) * max_pids);
+
+    /* 64 Mb output sanity limit */
+    col->max_len = 64 * 1024 * 1024;
 
     for (i = 0; i < max_pids; i++) {
         col->pfd[i].fd = -1;
@@ -116,18 +119,18 @@ parallel_t *new_parallel(int max)
 
 void delete_parallel(parallel_t *col, int kill_sig)
 {
-    unsigned i;
+    unsigned i = 0;
+    pid_t pid = 0;
 
     for (i = 0; i < col->max_pids; i++) {
-        pid_t pid = col->slot[i].pid;
+        pid = col->slot[i].pid;
 
         if (pid != 0) {
             if (kill_sig) {
                 kill(pid, kill_sig);
             } else {
-                /* this can be a bug, let user know */
-                printf("Note: pid %u is not processed before %s(), waiting for it\n",
-                                pid, __func__);
+                /* could be a bug, let user know */
+                printf("Note: pid %u is not processed before %s(), waiting for it\n", pid, __func__);
             }
 
             waitpid(pid, NULL, 0);
@@ -143,17 +146,25 @@ void delete_parallel(parallel_t *col, int kill_sig)
     free(col->pfd);
     free(col->slot);
     free(col);
+    return;
 }
 
-parallel_slot_t* collect_one(parallel_t *col)
+parallel_slot_t *collect_one(parallel_t *col)
 {
+    unsigned i = 0;
+    unsigned newsz = 0;
+    int r = 0;
+    int poll_cnt = 0;
+    char *end = NULL;
+    char buf[16 * 1024];
+    parallel_slot_t *slot = NULL;
+
     if (col->running == 0) {
         return NULL;
     }
 
     for (;;) {
-        unsigned i;
-        int poll_cnt = col->ready_fds;
+        poll_cnt = col->ready_fds;
 
         /* Do we already have previous poll() result? */
         if (poll_cnt == 0) {
@@ -165,10 +176,13 @@ parallel_slot_t* collect_one(parallel_t *col)
                     if (errno == EINTR) {
                         continue;
                     }
-                    err(EXIT_FAILURE, "poll"); /* not supposed to happen */
+
+                    /* not supposed to happen */
+                    err(EXIT_FAILURE, "poll");
                 }
 
-                if (poll_cnt == 0) { /* timeout??? we didn't ask for one! */
+                /* timeout??? we didn't ask for one! */
+                if (poll_cnt == 0) {
                     err(EXIT_FAILURE, "poll");
                 }
 
@@ -178,31 +192,26 @@ parallel_slot_t* collect_one(parallel_t *col)
         }
 
         for (i = 0; i < col->max_pids && poll_cnt != 0; i++) {
-            char buf[16 * 1024];
-            parallel_slot_t *slot = &col->slot[i];
+            slot = &col->slot[i];
 
             if (col->pfd[i].revents == 0) {
-                    continue;
+                continue;
             }
 
             /* this fd has data to read */
-            int r = read(col->pfd[i].fd, buf, sizeof(buf));
-#if 0
-            warnx("pfd[%u].revents:0x%x poll_cnt:%u max_pids:%u running:%u read:%d",
-                    i, col->pfd[i].revents, poll_cnt, col->max_pids, col->running, r);
-#endif
-            col->pfd[i].revents = 0; /* avoid checking it later */
+            r = read(col->pfd[i].fd, buf, sizeof(buf));
+            col->pfd[i].revents = 0;
             col->ready_fds = --poll_cnt;
 
             if (r > 0) {
-                unsigned newsz = slot->output_len + r;
+                newsz = slot->output_len + r;
 
-                if (newsz > col->max_len) { /* usually just paranoia check */
+                if (newsz > col->max_len) {
                     errx(EXIT_FAILURE, "maximum length of output exceeded: %u", newsz);
                 }
 
                 slot->output = xrealloc(slot->output, newsz + 1);
-                char *end = mempcpy(slot->output + slot->output_len, buf, r);
+                end = mempcpy(slot->output + slot->output_len, buf, r);
                 *end = '\0';
                 slot->output_len = newsz;
                 continue;
@@ -211,20 +220,18 @@ parallel_slot_t* collect_one(parallel_t *col)
             /* r <= 0: eof/error */
             close(col->pfd[i].fd);
             col->pfd[i].fd = -1;
+
             /* Wait for the process, get exit status */
             slot->exit_status = 0;
 
             if (waitpid(slot->pid, &slot->exit_status, 0) < 0) {
-                err(EXIT_FAILURE, "waitpid(%u)", slot->pid); /* should not happen */
+                err(EXIT_FAILURE, "waitpid(%u)", slot->pid);
             }
 
             col->running--;
             slot->pid = 0;
 
             /* return this slot */
-#if 0
-            warnx("returning [%u]: output:%u '%s'", i, slot->output_len, slot->output);
-#endif
             return slot;
         }
 
@@ -232,25 +239,17 @@ parallel_slot_t* collect_one(parallel_t *col)
         /* Return to poll() and wait for more data. */
         col->ready_fds = 0;
     }
-}
 
-#if 0 /* unused yet */
-parallel_slot_t *collect_until_have_free_slot(parallel_t *col)
-{
-    if (col->running < col->max_pids) {
-        return NULL;
-    }
-
-    return collect_one(col);
+    return NULL;
 }
-#endif
 
 void insert_new_pid_and_fd(parallel_t *col, pid_t pid, int fd)
 {
-    unsigned i;
+    unsigned i = 0;
+    parallel_slot_t *slot = NULL;
 
     for (i = 0; i < col->max_pids; i++) {
-        parallel_slot_t *slot = &col->slot[i];
+        slot = &col->slot[i];
 
         if (slot->pid == 0) {
             col->running++;
@@ -264,6 +263,7 @@ void insert_new_pid_and_fd(parallel_t *col, pid_t pid, int fd)
     }
 
     errx(EXIT_FAILURE, "BUG: no free slots");
+    return;
 }
 
 /*

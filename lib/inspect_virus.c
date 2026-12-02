@@ -9,6 +9,7 @@
 #include <err.h>
 #include <dirent.h>
 #include <sys/types.h>
+#include <signal.h>
 #include <clamav.h>
 #include "rpminspect.h"
 #include "parallel.h"
@@ -22,7 +23,7 @@ static parallel_t *col = NULL;
 
 /* these variables have different values in each child */
 static unsigned child_no = 0;
-static unsigned file_no = (unsigned)-1;
+static unsigned file_no = (unsigned) -1;
 static int virus_countdown = 4000;
 static int write_fd;
 
@@ -125,7 +126,7 @@ static bool virus_driver(struct rpminspect *ri __attribute__((unused)), rpmfile_
     const char *infected_file = "";
     virus_scan_context_t ctx;
 
-    /* cyclically count from 0 to NCHILDREN-1 */
+    /* cyclically count from 0 to NCHILDREN - 1 */
     file_no++;
 
     if (file_no == col->max_pids) {
@@ -151,12 +152,6 @@ static bool virus_driver(struct rpminspect *ri __attribute__((unused)), rpmfile_
 #else
     r = cl_scanfile_callback(file->fullpath, &virus, NULL, engine, CL_SCAN_STDOPT, &ctx);
 #endif
-#if 0 /* debug: uncomment for error injection - test that virus detection indeed works */
-    if (child_no == 0 && file_no == 0 && virus_countdown == 4000) {
-        virus = "b0g0virus";
-        r = CL_VIRUS;
-    }
-#endif
 
     if (r != CL_CLEAN && r != CL_VIRUS) {
         /* unexpected failure, bail out */
@@ -169,7 +164,8 @@ static bool virus_driver(struct rpminspect *ri __attribute__((unused)), rpmfile_
             errx(EXIT_FAILURE, "*** cl_scanfile(%s): virus with no name???", file->localpath);
         }
 
-        /* Cap the number of reported infections.
+        /*
+         * Cap the number of reported infections.
          * Receiving buffer has sanity limit, and we'd abort if it is exceeded.
          * If we see thousands of "infected" files, we probably aren't
          * interested in every one of them anyway.
@@ -208,39 +204,20 @@ static bool virus_driver(struct rpminspect *ri __attribute__((unused)), rpmfile_
     return true;
 }
 
-bool inspect_virus(struct rpminspect *ri)
+/* Display version information about clamav and the signature databases */
+static bool get_clamav_version(struct result_params *params, const char *dbpath)
 {
     char *dbver = NULL;
-    const char *dbpath = NULL;
+    char *cvdpath = NULL;
     DIR *d = NULL;
     struct dirent *de = NULL;
-    char *cvdpath = NULL;
     struct cl_cvd *cvd = NULL;
-    int r = 0;
-    struct result_params params;
-    unsigned int loaded_signatures; /* unused, exists to make cl_load() happy */
 
-    /* initialize clamav */
-    r = cl_init(CL_INIT_DEFAULT);
-
-    if (r != CL_SUCCESS) {
-        warnx("*** cl_init: %s", cl_strerror(r));
-        return false;
-    }
-
-    /* set up result parameters */
-    init_result_params(&params);
-
-    /* display version information about clamav */
-    params.severity = RESULT_INFO;
-    params.waiverauth = NOT_WAIVABLE;
-    params.header = NAME_VIRUS;
-    xasprintf(&params.msg, _("clamav version information"));
-
-    dbpath = cl_retdbdir();
-    assert(dbpath != NULL);
-
-    xasprintf(&params.details, _("clamav version %s"), cl_retver());
+    params->severity = RESULT_INFO;
+    params->waiverauth = NOT_WAIVABLE;
+    params->header = NAME_VIRUS;
+    xasprintf(&params->msg, _("clamav version information"));
+    xasprintf(&params->details, _("clamav version %s"), cl_retver());
 
     d = opendir(dbpath);
 
@@ -261,8 +238,8 @@ bool inspect_virus(struct rpminspect *ri)
 
         if (cvd == NULL) {
             free(cvdpath);
-            free(params.msg);
-            free(params.details);
+            free(params->msg);
+            free(params->details);
 
             if (closedir(d) == -1) {
                 warn("*** closedir");
@@ -274,8 +251,8 @@ bool inspect_virus(struct rpminspect *ri)
         xasprintf(&dbver, _("%s version %u (%s)"), cvdpath, cvd->version, cvd->time);
         assert(dbver != NULL);
 
-        params.details = strappend(params.details, "\n", dbver, NULL);
-        assert(params.details != NULL);
+        params->details = strappend(params->details, "\n", dbver, NULL);
+        assert(params->details != NULL);
 
         cl_cvdfree(cvd);
         free(cvdpath);
@@ -283,13 +260,22 @@ bool inspect_virus(struct rpminspect *ri)
     }
 
     if (errno != 0) {
-        free(params.details);
+        free(params->details);
         err(EXIT_FAILURE, "*** readdir");
     }
 
     if (closedir(d) == -1) {
         warn("*** closedir");
     }
+
+    return true;
+}
+
+/* Create, load, and compile the clamav engine */
+static void load_clamav_engine(const char *dbpath)
+{
+    int r = 0;
+    unsigned int loaded_signatures; /* unused, exists to make cl_load() happy */
 
     /* initialize clamav engine */
     engine = cl_engine_new();
@@ -343,31 +329,69 @@ bool inspect_virus(struct rpminspect *ri)
     clamav_opts.parse &= ~CL_SCAN_HEURISTIC_EXCEEDS_MAX;
 #endif
 
-    params.verb = VERB_OK;
-    params.noun = NULL;
-    params.file = NULL;
-    params.arch = NULL;
-    add_result(ri, &params);
-    free(params.msg);
-    params.msg = NULL;
-    free(params.details);
-    params.details = NULL;
-    params.header = NAME_VIRUS;
-    params.noun = _("virus or malware in ${FILE} on ${ARCH}");
+    return;
+}
 
-    /* fork $NCPUS children */
+/* Report the clamav version information and prepare for virus results */
+static void report_clamav_version(struct rpminspect *ri, struct result_params *params)
+{
+    params->verb = VERB_OK;
+    params->noun = NULL;
+    params->file = NULL;
+    params->arch = NULL;
+    add_result(ri, params);
+    free(params->msg);
+    params->msg = NULL;
+    free(params->details);
+    params->details = NULL;
+    params->header = NAME_VIRUS;
+    params->noun = _("virus or malware in ${FILE} on ${ARCH}");
+
+    return;
+}
+
+/* Scan every Nth file in a forked child and then return */
+static void run_child(struct rpminspect *ri, const int *pipefd, int rnd)
+{
+    if (close(pipefd[0]) == -1) {
+        warn("*** close");
+    }
+
+    write_fd = pipefd[1];
+
+    /*
+     * "If you’re using libclamav with a forking daemon you
+     * should call srand() inside a forked child before making
+     * any calls to the libclamav functions" - clamav docs
+     */
+    srand(child_no ^ rnd);
+
+    /* run the virus check on each Nth file */
+    foreach_peer_file(ri, NAME_VIRUS, virus_driver);
+
+    if (close(pipefd[1]) == -1) {
+        warn("*** close");
+    }
+
+    return;
+}
+
+/* Fork $NCPUS children and insert each one in the collector */
+static void spawn_children(struct rpminspect *ri)
+{
+    pid_t pid = 0;
+    int pipefd[2];
+    int rnd = 0;
+
     fflush(NULL);
     col = new_parallel(0); /* 0: will have one child per CPU */
 
     for (child_no = 0; child_no < col->max_pids; child_no++) {
-        pid_t pid;
-        int pipefd[2];
-
         if (pipe(pipefd)) {
             err(EXIT_FAILURE, "pipe"); /* fatal */
         }
 
-        int rnd = rand();
+        rnd = rand();
         pid = fork();
 
         if (pid < 0) {
@@ -384,25 +408,7 @@ bool inspect_virus(struct rpminspect *ri)
 
         if (pid == 0) {
             /* child */
-            if (close(pipefd[0]) == -1) {
-                warn("*** close");
-            }
-
-            write_fd = pipefd[1];
-
-            /* "If you’re using libclamav with a forking daemon you
-             * should call srand() inside a forked child before making
-             * any calls to the libclamav functions" - clamav docs
-             */
-            srand(child_no ^ rnd);
-
-            /* run the virus check on each Nth file, then exit */
-            foreach_peer_file(ri, NAME_VIRUS, virus_driver);
-
-            if (close(pipefd[1]) == -1) {
-                warn("*** close");
-            }
-
+            run_child(ri, pipefd, rnd);
             _exit(0);
         }
 
@@ -412,84 +418,154 @@ bool inspect_virus(struct rpminspect *ri)
         insert_new_pid_and_fd(col, pid, pipefd[0]);
     } /* forking N children */
 
-    /* Let all children run, collecting their outputs.
-     * When any one of them finish, process its output.
-     * Repeat until all of them exit.
-     */
+    return;
+}
+
+/* Make sure a child process exited normally */
+static void check_child_exit(const parallel_slot_t *slot)
+{
+    int r = slot->exit_status;
+
+    if (!WIFEXITED(r)) {
+        errx(EXIT_FAILURE, "cl_scanfile() killed by signal %u", WTERMSIG(r));
+    }
+
+    if (WEXITSTATUS(r) != 0) {
+        errx(EXIT_FAILURE, "cl_scanfile() exited with %u", WEXITSTATUS(r));
+    }
+
+    return;
+}
+
+/* Build the result message for one virus finding */
+static void set_virus_message(struct result_params *params, const rpmfile_entry_t *file, const char *nevra, const char *virus, const char *infected_file)
+{
+    if (headerIsSource(file->rpm_header)) {
+        if (infected_file && infected_file[0]) {
+            xasprintf(&params->msg, _("Virus detected in %s in the %s source package: %s (infected file: %s)"), file->localpath, nevra, virus, infected_file);
+        } else {
+            xasprintf(&params->msg, _("Virus detected in %s in the %s source package: %s"), file->localpath, nevra, virus);
+        }
+    } else {
+        if (infected_file && infected_file[0]) {
+            xasprintf(&params->msg, _("Virus detected in %s in the %s package: %s (infected file: %s)"), file->localpath, nevra, virus, infected_file);
+        } else {
+            xasprintf(&params->msg, _("Virus detected in %s in the %s package: %s"), file->localpath, nevra, virus);
+        }
+    }
+
+    return;
+}
+
+/* Report every finding in the output from one child, false if any failed */
+static bool report_viruses(struct rpminspect *ri, struct result_params *params, char *output)
+{
     bool result = true;
-    parallel_slot_t *slot;
+    rpmfile_entry_t *file = NULL;
+    const char *virus = NULL;
+    const char *infected_file = NULL;
+    char *nevra = NULL;
+
+    /* consume all triples of ("virusname",rpmfile_entry_t pointer,"infected_file") in output */
+    while (output[0]) {
+        virus = output;
+        infected_file = NULL;
+        nevra = NULL;
+
+        output += strlen(virus) + 1;
+        memcpy(&file, output, sizeof(file)); /* copy unaligned bytes */
+        output += sizeof(file);
+        infected_file = output;
+        output += strlen(infected_file) + 1;
+
+        params->severity = get_secrule_result_severity(ri, file, SECRULE_VIRUS);
+
+        if (params->severity != RESULT_NULL && params->severity != RESULT_SKIP) {
+            nevra = get_nevra(file->rpm_header);
+            assert(nevra != NULL);
+
+            if (params->severity == RESULT_INFO) {
+                params->waiverauth = NOT_WAIVABLE;
+                params->verb = VERB_OK;
+            } else {
+                params->waiverauth = WAIVABLE_BY_SECURITY;
+                params->verb = VERB_FAILED;
+                result = false;
+            }
+
+            params->arch = get_rpm_header_arch(file->rpm_header);
+            params->file = file->localpath;
+            params->remedy = REMEDY_VIRUS;
+
+            set_virus_message(params, file, nevra, virus, infected_file);
+            add_result(ri, params);
+            free(params->msg);
+            free(nevra);
+        }
+    } /* while (there is unprocessed output from this child) */
+
+    return result;
+}
+
+/*
+ * Let all children run, collecting their outputs.
+ * When any one of them finish, process its output.
+ * Repeat until all of them exit.
+ */
+static bool collect_results(struct rpminspect *ri, struct result_params *params)
+{
+    bool result = true;
+    parallel_slot_t *slot = NULL;
+
     while ((slot = collect_one(col)) != NULL) {
-        int r = slot->exit_status;
+        check_child_exit(slot);
 
-        if (!WIFEXITED(r)) {
-            errx(EXIT_FAILURE, "cl_scanfile() killed by signal %u", WTERMSIG(r));
-        }
-
-        if (WEXITSTATUS(r) != 0) {
-            errx(EXIT_FAILURE, "cl_scanfile() exited with %u", WEXITSTATUS(r));
-        }
-
-        char *output = slot->output;
-
-        if (output) {
-            /* consume all triples of ("virusname",rpmfile_entry_t pointer,"infected_file") in output */
-            while (output[0]) {
-                rpmfile_entry_t *file;
-                const char *virus = output;
-                const char *infected_file = NULL;
-                char *nevra = NULL;
-
-                output += strlen(virus) + 1;
-                memcpy(&file, output, sizeof(file)); /* copy unaligned bytes */
-                output += sizeof(file);
-                infected_file = output;
-                output += strlen(infected_file) + 1;
-
-                params.severity = get_secrule_result_severity(ri, file, SECRULE_VIRUS);
-
-                if (params.severity != RESULT_NULL && params.severity != RESULT_SKIP) {
-                    nevra = get_nevra(file->rpm_header);
-                    assert(nevra != NULL);
-
-                    if (params.severity == RESULT_INFO) {
-                        params.waiverauth = NOT_WAIVABLE;
-                        params.verb = VERB_OK;
-                    } else {
-                        params.waiverauth = WAIVABLE_BY_SECURITY;
-                        params.verb = VERB_FAILED;
-                        result = false;
-                    }
-
-                    params.arch = get_rpm_header_arch(file->rpm_header);
-                    params.file = file->localpath;
-                    params.remedy = REMEDY_VIRUS;
-
-                    if (headerIsSource(file->rpm_header)) {
-                        if (infected_file && infected_file[0]) {
-                            xasprintf(&params.msg, _("Virus detected in %s in the %s source package: %s (infected file: %s)"), file->localpath, nevra, virus, infected_file);
-                        } else {
-                            xasprintf(&params.msg, _("Virus detected in %s in the %s source package: %s"), file->localpath, nevra, virus);
-                        }
-                    } else {
-                        if (infected_file && infected_file[0]) {
-                            xasprintf(&params.msg, _("Virus detected in %s in the %s package: %s (infected file: %s)"), file->localpath, nevra, virus, infected_file);
-                        } else {
-                            xasprintf(&params.msg, _("Virus detected in %s in the %s package: %s"), file->localpath, nevra, virus);
-                        }
-                    }
-
-                    add_result(ri, &params);
-                    free(params.msg);
-                    free(nevra);
-                }
-            } /* while (there is unprocessed output from this child) */
+        if (slot->output) {
+            if (!report_viruses(ri, params, slot->output)) {
+                result = false;
+            }
 
             free(slot->output);
             slot->output = NULL; /* avoid double-free in delete_parallel() */
         }
     } /* while (waiting for a child to finish) */
 
-    delete_parallel(col, /*signal:*/ 0);
+    return result;
+}
+
+bool inspect_virus(struct rpminspect *ri)
+{
+    const char *dbpath = NULL;
+    int r = 0;
+    bool result = true;
+    struct result_params params;
+
+    /* initialize clamav */
+    r = cl_init(CL_INIT_DEFAULT);
+
+    if (r != CL_SUCCESS) {
+        warnx("*** cl_init: %s", cl_strerror(r));
+        return false;
+    }
+
+    /* set up result parameters */
+    init_result_params(&params);
+
+    /* display version information about clamav */
+    dbpath = cl_retdbdir();
+    assert(dbpath != NULL);
+
+    if (!get_clamav_version(&params, dbpath)) {
+        return false;
+    }
+
+    load_clamav_engine(dbpath);
+    report_clamav_version(ri, &params);
+
+    /* scan the files in parallel and report what we find */
+    spawn_children(ri);
+    result = collect_results(ri, &params);
+    delete_parallel(col, SIGQUIT);
     col = NULL;
 
     /* hope the result is always this */
