@@ -9,7 +9,6 @@
 #include <err.h>
 #include <dirent.h>
 #include <sys/types.h>
-#include <signal.h>
 #include <clamav.h>
 #include "rpminspect.h"
 #include "parallel.h"
@@ -565,7 +564,7 @@ bool inspect_virus(struct rpminspect *ri)
     /* scan the files in parallel and report what we find */
     spawn_children(ri);
     result = collect_results(ri, &params);
-    delete_parallel(col, SIGQUIT);
+    delete_parallel(col, 0);
     col = NULL;
 
     /* hope the result is always this */
