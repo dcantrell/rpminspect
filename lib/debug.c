@@ -875,9 +875,21 @@ void dump_cfg(const struct rpminspect *ri)
 
     HASH_FIND_STR(ri->inspection_ignores, NAME_VIRUS, mapentry);
 
-    if (mapentry != NULL) {
+    if (mapentry != NULL || ri->virus_archive_member_ignore != NULL) {
         printf("virus:\n");
         dump_inspection_ignores(ri->inspection_ignores, NAME_VIRUS);
+
+        if (ri->virus_archive_member_ignore != NULL) {
+            printf("    archive_member_ignore:\n");
+
+            HASH_ITER(hh, ri->virus_archive_member_ignore, mapentry, tmp_mapentry) {
+                printf("        %s:\n", mapentry->key);
+
+                TAILQ_FOREACH(entry, mapentry->value, items) {
+                    printf("            - %s\n", entry->data);
+                }
+            }
+        }
     }
 
 #ifdef _WITH_LIBCAP

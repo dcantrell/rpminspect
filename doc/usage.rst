@@ -385,6 +385,14 @@ program.
 
     Check every file in the after build for viruses using
     libclamav_. Any positive result is reported as a BAD result.
+    Files inside archives are scanned as well. To skip files inside
+    an archive, use the ``archive_member_ignore`` setting in the
+    ``virus`` section of the configuration file. It is a table where
+    each key is an archive file name and each value is a list of
+    glob(7) patterns that match paths inside that archive, such as
+    ``some/dir/*.txt``. The archive file is still scanned. The
+    ``ignore`` list does not apply to this inspection, so
+    ``archive_member_ignore`` is the only way to skip files here.
 
 - **politics**
 

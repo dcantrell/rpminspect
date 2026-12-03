@@ -722,6 +722,12 @@ struct rpminspect {
      */
     string_list_map_t *inspection_ignores;
 
+    /*
+     * Optional: map of archive file names to lists of globs for the
+     * files inside that archive to ignore in the virus inspection.
+     */
+    string_list_map_t *virus_archive_member_ignore;
+
     /* Optional list of expected RPMs with empty payloads */
     string_list_t *expected_empty_rpms;
 
@@ -1181,6 +1187,8 @@ typedef struct _patchstat_t {
  * virus inspection.
  */
 typedef struct {
+    const string_list_map_t *archive_ignores;
+    const char *archive;
     char *current;
     char **pathnames;
     uint32_t level;

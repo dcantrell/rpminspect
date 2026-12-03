@@ -300,6 +300,7 @@ void free_rpminspect(struct rpminspect *ri)
     list_free(ri->runpath_allowed_origin_paths, free);
     list_free(ri->runpath_origin_prefix_trim, free);
     free_string_list_map(ri->inspection_ignores);
+    free_string_list_map(ri->virus_archive_member_ignore);
     list_free(ri->expected_empty_rpms, free);
     free_regex(ri->unicode_exclude);
     list_free(ri->unicode_excluded_mime_types, free);

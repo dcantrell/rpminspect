@@ -528,6 +528,15 @@ static bool badfuncs_allowed_cb(const char *key, const char *value, void *cb_dat
     return false;
 }
 
+/* lambda for adding entries from the virus archive_member_ignore configuration. */
+static bool archive_member_ignore_cb(const char *key, const char *value, void *cb_data)
+{
+    string_list_map_t **archive_member_ignore = cb_data;
+
+    add_string_list_map_entry(archive_member_ignore, key, value);
+    return false;
+}
+
 /* Process a desktop skip array and merge it in to desktop_skips_t */
 static void process_desktop_skips(desktop_skips_t **desktop_skips, string_list_t *slist, int flag)
 {
@@ -951,6 +960,11 @@ static void read_cfgfile(struct rpminspect *ri, const char *filename)
     }
 
     add_ignores(ri, p, ctx, RI_VIRUS);
+
+    /* ri->virus_archive_member_ignore is a string_list_map_t, not string_map_t. */
+    if (p->strdict_foreach(ctx, RI_VIRUS, RI_ARCHIVE_MEMBER_IGNORE, archive_member_ignore_cb, &ri->virus_archive_member_ignore)) {
+        warnx(_("*** malformed virus->archive_member_ignore section"));
+    }
     add_ignores(ri, p, ctx, RI_CAPABILITIES);
     add_ignores(ri, p, ctx, RI_CONFIG);
     add_ignores(ri, p, ctx, RI_DOC);

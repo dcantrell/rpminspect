@@ -8,7 +8,9 @@
 #include <assert.h>
 #include <err.h>
 #include <dirent.h>
+#include <fnmatch.h>
 #include <sys/types.h>
+#include <signal.h>
 #include <clamav.h>
 #include "rpminspect.h"
 #include "parallel.h"
@@ -25,6 +27,96 @@ static unsigned child_no = 0;
 static unsigned file_no = (unsigned) -1;
 static int virus_countdown = 4000;
 static int write_fd;
+
+/*
+ * Return true if the archive file name in the configuration matches
+ * the archive being scanned.  Names without a path separator are
+ * matched against the basename of the archive.  Otherwise the name is
+ * matched against the path of the archive in the package.
+ */
+static bool archive_name_matches(const char *name, const char *archive)
+{
+    const char *base = NULL;
+
+    if (strchr(name, '/') == NULL) {
+        base = strrchr(archive, '/');
+
+        if (base == NULL) {
+            base = archive;
+        } else {
+            base++;
+        }
+
+        return !fnmatch(name, base, FNM_NOESCAPE);
+    }
+
+    return !fnmatch(name, archive, FNM_NOESCAPE);
+}
+
+/*
+ * Return true if the file inside an archive matches a glob(7) pattern
+ * in the archive_member_ignore list for the archive.  The path we
+ * match is relative to the archive being scanned.
+ */
+static bool ignore_archive_member(const virus_scan_context_t *ctx)
+{
+    unsigned int i = 0;
+    char *member = NULL;
+    char *joined = NULL;
+    const char *part = NULL;
+    bool match = false;
+    string_list_map_t *mapentry = NULL;
+    string_list_map_t *tmp_mapentry = NULL;
+    string_entry_t *entry = NULL;
+
+    /* the file on disk is not a member of an archive */
+    if (ctx->archive_ignores == NULL || ctx->archive == NULL || ctx->level == 0 || ctx->current == NULL) {
+        return false;
+    }
+
+    /* the first pathname is the file on disk, members start at 1 */
+    for (i = 1; i <= ctx->level; i++) {
+        if (i < ctx->level) {
+            if (ctx->pathnames == NULL || ctx->pathnames[i] == NULL) {
+                continue;
+            }
+
+            part = ctx->pathnames[i];
+        } else {
+            part = ctx->current;
+        }
+
+        if (member == NULL) {
+            member = strdup(part);
+        } else {
+            joined = joindelim('/', member, part, NULL);
+            free(member);
+            member = joined;
+        }
+
+        assert(member != NULL);
+    }
+
+    HASH_ITER(hh, (string_list_map_t *) ctx->archive_ignores, mapentry, tmp_mapentry) {
+        if (mapentry->value == NULL || !archive_name_matches(mapentry->key, ctx->archive)) {
+            continue;
+        }
+
+        TAILQ_FOREACH(entry, mapentry->value, items) {
+            if (!fnmatch(entry->data, member, FNM_NOESCAPE | FNM_LEADING_DIR)) {
+                match = true;
+                break;
+            }
+        }
+
+        if (match) {
+            break;
+        }
+    }
+
+    free(member);
+    return match;
+}
 
 /* File inspection callback to track files being scanned */
 static cl_error_t file_inspection_callback(int fd __attribute__((unused)),
@@ -78,6 +170,11 @@ static cl_error_t file_inspection_callback(int fd __attribute__((unused)),
         }
     }
 
+    /* skip archive members the user asked us to ignore */
+    if (ignore_archive_member(ctx)) {
+        return CL_BREAK;
+    }
+
     return CL_CLEAN;
 }
 
@@ -117,7 +214,7 @@ static void virus_found_callback(int fd __attribute__((unused)),
     return;
 }
 
-static bool virus_driver(struct rpminspect *ri __attribute__((unused)), rpmfile_entry_t *file)
+static bool virus_driver(struct rpminspect *ri, rpmfile_entry_t *file)
 {
     int r = 0;
     unsigned int i = 0;
@@ -144,6 +241,10 @@ static bool virus_driver(struct rpminspect *ri __attribute__((unused)), rpmfile_
 
     /* Initialize scan context */
     memset(&ctx, 0, sizeof(ctx));
+
+    /* archive members to ignore, if any */
+    ctx.archive_ignores = ri->virus_archive_member_ignore;
+    ctx.archive = file->localpath;
 
     /* scan the file */
 #ifndef CL_SCAN_STDOPT
@@ -271,7 +372,7 @@ static bool get_clamav_version(struct result_params *params, const char *dbpath)
 }
 
 /* Create, load, and compile the clamav engine */
-static void load_clamav_engine(const char *dbpath)
+static void load_clamav_engine(const struct rpminspect *ri, const char *dbpath)
 {
     int r = 0;
     unsigned int loaded_signatures; /* unused, exists to make cl_load() happy */
@@ -294,6 +395,15 @@ static void load_clamav_engine(const char *dbpath)
 
     if (r != CL_SUCCESS) {
         warnx("*** cl_engine_set_num: %s", cl_strerror(r));
+    }
+
+    /* keep clamav archive extraction files in the working directory */
+    if (ri->workdir != NULL) {
+        r = cl_engine_set_str(engine, CL_ENGINE_TMPDIR, ri->workdir);
+
+        if (r != CL_SUCCESS) {
+            warnx("*** cl_engine_set_str: %s", cl_strerror(r));
+        }
     }
 
     /* load clamav databases */
@@ -558,13 +668,13 @@ bool inspect_virus(struct rpminspect *ri)
         return false;
     }
 
-    load_clamav_engine(dbpath);
+    load_clamav_engine(ri, dbpath);
     report_clamav_version(ri, &params);
 
     /* scan the files in parallel and report what we find */
     spawn_children(ri);
     result = collect_results(ri, &params);
-    delete_parallel(col, 0);
+    delete_parallel(col, SIGQUIT);
     col = NULL;
 
     /* hope the result is always this */

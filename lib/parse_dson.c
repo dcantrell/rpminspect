@@ -158,6 +158,7 @@ static bool dson_strarray_foreach(parser_context *context, const char *key1, con
 static bool dson_strdict_foreach(parser_context *context, const char *key1, const char *key2, parser_strdict_entry_fn lambda, void *cb_data)
 {
     size_t i = 0;
+    size_t j = 0;
     dson_value *tree = (dson_value *) context;
     dson_value *dictobj = NULL;
     dson_dict *dict = NULL;
@@ -174,6 +175,22 @@ static bool dson_strdict_foreach(parser_context *context, const char *key1, cons
     dict = dictobj->dict;
 
     for (i = 0; dict->keys[i] != NULL; i++) {
+        /* handle dict members with an array of strings as the value */
+        if (dict->values[i] != NULL && dict->values[i]->type == DSON_ARRAY) {
+            for (j = 0; dict->values[i]->array[j] != NULL; j++) {
+                cur = as_str(dict->values[i]->array[j]);
+
+                if (cur == NULL || lambda(dict->keys[i], cur, cb_data)) {
+                    free(cur);
+                    return true;
+                }
+
+                free(cur);
+            }
+
+            continue;
+        }
+
         cur = as_str(dict->values[i]);
 
         if (cur == NULL || lambda(dict->keys[i], cur, cb_data)) {

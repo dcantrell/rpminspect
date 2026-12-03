@@ -1158,6 +1158,25 @@ debuginfo:
     # file.  This is a space-delimited string of section names.
     debuginfo_sections: .symtab .debug_info
 
+virus:
+    # Optional:  Files inside archives to skip when scanning for
+    # viruses.  This is a table where the key is the name of an
+    # archive file in the package and the value is a list of glob(7)
+    # specifications that match the paths of files inside that
+    # archive.  An archive name without a '/' is matched against the
+    # base name of the archive.  Otherwise it is matched against the
+    # path of the archive in the package.  The archive name may
+    # contain globbing characters.  The archive itself is still
+    # scanned.  If globbing characters are used, be sure to wrap the
+    # string in single quotes.
+    #
+    #archive_member_ignore:
+    #    example-data.tar.gz:
+    #        - 'testdata/eicar*'
+    #        - 'testdata/samples/*'
+    #    '/usr/share/example/*.zip':
+    #        - 'virus-test-files/*'
+
 udevrules:
     # Directories where udev rules live.
     #udev_rules_dirs:

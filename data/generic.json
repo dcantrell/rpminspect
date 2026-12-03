@@ -252,5 +252,8 @@
     ],
     "debuginfo_sections": ".symtab .debug_info"
   },
+  "virus": {
+    "archive_member_ignore": {}
+  },
   "udevrules": null
 }

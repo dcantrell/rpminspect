@@ -136,6 +136,7 @@ such "common" is such "workdir" is "/var/tmp/rpminspect",
      "permissions" is empty!
      "symlinks" is empty!
      "upstream" is empty!
+     "virus" is empty!
      "debuginfo" is such "ignore" is so "/lib/modules/*" and
                                         "/usr/lib/debug/.dwz/*" and
                                         "/usr/lib/grub/*" and

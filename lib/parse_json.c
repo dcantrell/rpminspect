@@ -164,6 +164,8 @@ static bool json_strarray_foreach(parser_context *context, const char *key1, con
 
 static bool json_strdict_foreach(parser_context *context, const char *key1, const char *key2, parser_strdict_entry_fn lambda, void *cb_data)
 {
+    size_t i = 0;
+    size_t bound = 0;
     json_object *jo = (json_object *) context;
     json_object *dictobj = NULL;
     char *valstr = NULL;
@@ -177,6 +179,24 @@ static bool json_strdict_foreach(parser_context *context, const char *key1, cons
     }
 
     json_object_object_foreach(dictobj, key, value) {
+        /* handle dict members with an array of strings as the value */
+        if (json_object_is_type(value, json_type_array)) {
+            bound = json_object_array_length(value);
+
+            for (i = 0; i < bound; i++) {
+                valstr = as_str(json_object_array_get_idx(value, i));
+
+                if (valstr == NULL || lambda(key, valstr, cb_data)) {
+                    free(valstr);
+                    return true;
+                }
+
+                free(valstr);
+            }
+
+            continue;
+        }
+
         valstr = as_str(value);
 
         if (valstr == NULL || lambda(key, valstr, cb_data)) {

@@ -153,6 +153,26 @@ Here are some examples:
           allowed_paths:
               - /usr/lib64/systemd
 
+- The package ships a test data archive named **testdata.tar.gz** with
+  files that look like malware to the *virus* inspection. You can
+  skip those files inside the archive, but still scan the archive
+  itself, by creating an **rpminspect.yaml** file that contains::
+
+      ---
+      virus:
+          archive_member_ignore:
+              testdata.tar.gz:
+                  - 'samples/eicar*'
+                  - 'samples/bad/*'
+
+  The key is the archive file name. A name without a ``/`` is matched
+  against the base name of the archive and a name with a ``/`` is
+  matched against the path of the archive in the package. Both can
+  contain globbing characters. The values are glob(7) patterns
+  matched against the path of the file inside the archive. The
+  *virus* inspection does not use the ``ignore`` list, so this
+  setting is the only way to skip files for that inspection.
+
 A full example is provided in the rpminspect_ source tree under the
 name **data/generic.yaml** (latest upstream one is available
 here_). You should also check the main configuration in the vendor
