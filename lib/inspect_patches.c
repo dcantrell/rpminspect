@@ -853,6 +853,7 @@ clean_continue:
         }
 
         list_free(patchfiles, free);
+        patchfiles = NULL;
     }
 
     /* Clean up the patches and applied hash tables */
