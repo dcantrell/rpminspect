@@ -43,9 +43,8 @@ PKG = $(shell grep ^Name: "$(SPEC_TEMPLATE)" | awk '{ print $$2; }')
 VER = $(shell grep 'version :' $(topdir)/meson.build | grep -E "'[0-9]+\.[0-9]+'" | cut -d "'" -f 2)
 
 ifeq ($(BUILDTYPE),copr)
-GITDATE          := $(shell date +'%Y%m%d%H%M')
-GITHASH          := $(shell git rev-parse --short HEAD)
-TARBALL_BASENAME := $(PKG)-$(VER)-$(GITDATE)git$(GITHASH)
+GITSNAP          := $(shell date +'%Y%m%d%H%M')git$(shell git rev-parse --short HEAD)
+TARBALL_BASENAME := $(PKG)-$(VER)-$(GITSNAP)
 
 # First try to take a snapshot on HEAD + staged commits.  Fall back on
 # HEAD if the tree is clean.  This lets local development use the
@@ -68,14 +67,15 @@ srpm:
 	sed -e 's|%%VERSION%%|$(VER)|g' < "$(SPEC_TEMPLATE)" > "$(SPEC)"
 	sed -i -e 's|%%GPGKEYRING%%|gpgkey-$(GPGKEY).gpg|g' "$(SPEC)"
 ifeq ($(BUILDTYPE),copr)
-	sed -i -e '/^Release:/ s/%autorelease$$/1.1.$(GITDATE)git$(GITHASH)/' "$(SPEC)"
+	sed -i -e '/^Release:/ s/%autorelease$$/1.1.$(GITSNAP)/' "$(SPEC)"
+	sed -i -e 's|^%meson -D tests=false|& -D version_suffix=-1.1.$(GITSNAP)|' "$(SPEC)"
 	sed -i -e 's|^Source0:.*$$|Source0: $(TARBALL_BASENAME).tar.gz|g' "$(SPEC)"
 	sed -i -e 's|^%autosetup.*$$|%autosetup -n $(TARBALL_BASENAME)|g' "$(SPEC)"
 	sed -i -e '/^Source1:.*$$/d' "$(SPEC)"
 	sed -i -e '/^Source2:.*$$/d' "$(SPEC)"
 	sed -i -e '/^%{gpgverify}.*$$/d' "$(SPEC)"
-	echo "* $(RPMDATE) $(RPMAUTHOR) - $(VER)-$(GITDATE)git$(GITHASH)" >> "$(SPEC)"
-	echo "- Build $(PKG)-$(VER)-$(GITDATE)git$(GITHASH) snapshot" >> "$(SPEC)"
+	echo "* $(RPMDATE) $(RPMAUTHOR) - $(VER)-$(GITSNAP)" >> "$(SPEC)"
+	echo "- Build $(PKG)-$(VER)-$(GITSNAP) snapshot" >> "$(SPEC)"
 endif
 	rm -f "$(TARBALL_BASENAME)".tar.gz.asc
 ifeq ($(_HAVE_GIT),)

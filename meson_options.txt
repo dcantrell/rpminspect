@@ -43,6 +43,11 @@ option('vendor_data_dir',
        value : '/usr/share/rpminspect',
        description : 'The location of vendor data files for rpminspect.')
 
+option('version_suffix',
+       type : 'string',
+       value : '',
+       description : 'String appended as is to the project version to form the PACKAGE_VERSION macro.  Include any separator, such as -1.1.20260101git1234567.  The default is empty, so PACKAGE_VERSION is just the project version.')
+
 option('default_workdir',
        type : 'string',
        value : '/var/tmp/rpminspect',

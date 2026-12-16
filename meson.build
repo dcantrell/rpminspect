@@ -13,8 +13,15 @@ fs = import('fs')
 
 cc = meson.get_compiler('c')
 
-# Define the program version
-add_global_arguments('-DPACKAGE_VERSION="@0@"'.format(meson.project_version()), language : ['c', 'cpp'])
+# Define the program version.  The version_suffix option is appended
+# to the project version as is, so include any separator in the value.
+package_version = meson.project_version()
+
+if get_option('version_suffix') != ''
+    package_version = package_version + get_option('version_suffix')
+endif
+
+add_global_arguments('-DPACKAGE_VERSION="@0@"'.format(package_version), language : ['c', 'cpp'])
 
 # Always add _GNU_SOURCE because some other libraries rely on this macro
 add_global_arguments('-D_GNU_SOURCE', language : ['c', 'cpp'])
