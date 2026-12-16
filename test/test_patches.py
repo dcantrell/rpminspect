@@ -7,7 +7,7 @@ import rpm
 import subprocess
 import rpmfluff
 import unittest
-from baseclass import TestSRPM, TestCompareSRPM
+from baseclass import TestSRPM, TestCompareSRPM, TestCompareKoji
 
 # get the rpm version on the build system
 rpmver = list(map(lambda x: int(x), rpm.__version__.strip().split("-")[0].split(".")))
@@ -808,3 +808,26 @@ class PatchDefinedWithBuildSystemCompareSRPM(TestCompareSRPM):
         self.inspection = "patches"
         self.result = "INFO"
         self.waiver_auth = "Not Waivable"
+
+
+# A subpackage that is only in the before build is a peer with no
+# after header.  The patch list from the previous source package must
+# not be freed a second time when that peer is walked.  The patch is
+# not applied because the fake build has no file to apply it to, so
+# the inspection reports its normal result (VERIFY) and must not crash.
+class PatchesRemovedSubpackageCompareKoji(TestCompareKoji):
+    def setUp(self):
+        super().setUp()
+
+        # the patch must be defined for the patch list to be allocated
+        self.before_rpm.add_patch(rpmfluff.SourceFile("some.patch", patch_file), False)
+        self.after_rpm.add_patch(rpmfluff.SourceFile("some.patch", patch_file), False)
+
+        # this subpackage is gone from the after build
+        self.before_rpm.add_simple_payload_file()
+        self.after_rpm.add_simple_payload_file()
+        self.before_rpm.add_subpackage(self.before_rpm.name + "-newthing")
+
+        self.inspection = "patches"
+        self.result = "VERIFY"
+        self.waiver_auth = "Anyone"
