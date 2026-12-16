@@ -99,6 +99,16 @@ if cunit.found()
         link_with : [ librpminspect ],
     )
 
+    test_flags = executable(
+        'test-flags',
+        ['lib/test-flags.c',
+         'lib/test-main.c'],
+        include_directories : inc,
+        dependencies : [ cunit, libkmod ],
+        c_args : '-D_BUILDDIR_="@0@"'.format(meson.current_build_dir()),
+        link_with : [ librpminspect ],
+    )
+
     test_spec = executable(
         'test-spec',
         ['lib/test-spec.c',
@@ -166,6 +176,7 @@ if cunit.found()
     test('test-abspath', test_abspath)
     test('test-humansize', test_humansize)
     test('test-arches', test_arches)
+    test('test-flags', test_flags)
     test('test-results', test_results)
     test('test-spec', test_spec)
 else
